@@ -4,44 +4,35 @@ class SQLGenerator:
         self.schema_service = schema_service
 
     def generate(self, analysis):
-        """
-        Generate SQL from structured query analysis.
-
-        Returns SQL and parameter values separately.
-        """
 
         intent = analysis["intent"]
         target = analysis["target_entity"]
         action = analysis["action"]
-        product = analysis["product"]
 
-        # Case 1: Find customers who purchased a product
+        parameters = {}
+
+        # 1. Customers who purchased a particular product
         if target == "customers" and action == "purchase":
+
+            product = analysis["product"]
 
             if not product:
                 raise ValueError(
                     "A product must be specified before generating SQL."
                 )
 
-            start_table = "customers"
-            end_table = "products"
-
             path = self.schema_service.get_join_path(
-                start_table,
-                end_table
+                "customers", "products"
             )
 
             if path is None:
-                raise ValueError(
-                    "No relationship path exists between customers and products."
-                )
+                raise ValueError("No relationship path found.")
 
             sql = """
 SELECT DISTINCT customers.customer_id, customers.name
 FROM customers
 """
 
-            # Build JOIN clauses from the discovered schema relationships
             for step in path:
 
                 relationship = step["relationship"]
@@ -56,44 +47,123 @@ FROM customers
                         f"{relationship['to_table']}.{target_col}"
                     )
 
-                join_condition = " AND ".join(conditions)
-
                 sql += (
                     f"JOIN {step['next_table']} "
-                    f"ON {join_condition}\n"
+                    f"ON {' AND '.join(conditions)}\n"
                 )
 
             sql += """
 WHERE products.product_name = :product_name
 """
 
+            parameters["product_name"] = product
+
             return {
                 "sql": sql.strip(),
-                "parameters": {
-                    "product_name": product
-                }
+                "parameters": parameters
             }
 
-        # Case 2: List all products
-        if target == "products" and intent == "retrieve":
+        # 2. Customers filtered by city
+        if target == "customers" and intent == "retrieve":
+
+            sql = """
+SELECT customer_id, name, email, city
+FROM customers
+"""
+
+            if analysis["city"]:
+                sql += "\nWHERE city = :city"
+                parameters["city"] = analysis["city"]
+
+            return {
+                "sql": sql.strip(),
+                "parameters": parameters
+            }
+
+        # 3. Count customers or orders
+        if target in ["customers", "orders"] and intent == "count":
+
+            return {
+                "sql": f"""
+SELECT COUNT(*) AS total_{target}
+FROM {target}
+""".strip(),
+                "parameters": {}
+            }
+
+        # 4. Average product price
+        if target == "products" and analysis["aggregation"] == "AVG":
 
             return {
                 "sql": """
-SELECT product_id, product_name, category, price
+SELECT AVG(price) AS average_price
 FROM products
 """.strip(),
                 "parameters": {}
             }
 
-        # Case 3: Count all orders
-        if target == "orders" and intent == "count":
+        # 5. List and filter products
+        if target == "products" and intent == "retrieve":
+
+            sql = """
+SELECT product_id, product_name, category, price
+FROM products
+"""
+
+            price_operator = analysis["price_operator"]
+            price_value = analysis["price_value"]
+
+            # Only allow predefined SQL comparison operators
+            allowed_operators = {"<", ">", "<=", ">="}
+
+            if price_operator is not None:
+
+                if price_operator not in allowed_operators:
+                    raise ValueError("Unsupported price operator.")
+
+                if price_value is None:
+                    raise ValueError("Price value is missing.")
+
+                sql += f"\nWHERE price {price_operator} :price"
+                parameters["price"] = price_value
+
+            # Sorting
+            sort_by = analysis["sort_by"]
+            sort_direction = analysis["sort_direction"]
+
+            if sort_by is not None:
+
+                allowed_columns = {
+                    "price": "price"
+                }
+
+                allowed_directions = {"ASC", "DESC"}
+
+                if sort_by not in allowed_columns:
+                    raise ValueError("Unsupported sorting column.")
+
+                if sort_direction not in allowed_directions:
+                    raise ValueError("Unsupported sorting direction.")
+
+                sql += (
+                    f"\nORDER BY {allowed_columns[sort_by]} "
+                    f"{sort_direction}"
+                )
+
+            # Limit results
+            limit = analysis["limit"]
+
+            if limit is not None:
+
+                if not isinstance(limit, int) or not 1 <= limit <= 100:
+                    raise ValueError("Limit must be between 1 and 100.")
+
+                sql += "\nLIMIT :limit"
+                parameters["limit"] = limit
 
             return {
-                "sql": """
-SELECT COUNT(*) AS total_orders
-FROM orders
-""".strip(),
-                "parameters": {}
+                "sql": sql.strip(),
+                "parameters": parameters
             }
 
         raise ValueError(
