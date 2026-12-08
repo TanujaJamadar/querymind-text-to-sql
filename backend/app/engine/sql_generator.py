@@ -102,7 +102,68 @@ FROM products
                 "parameters": {}
             }
 
-        # 5. List and filter products
+        # 5. Rank products using the clarified ranking metric
+        if (
+            target == "products"
+            and intent == "retrieve"
+            and analysis.get("ranking_metric") is not None
+        ):
+
+            ranking_metric = analysis["ranking_metric"]
+
+            ranking_queries = {
+                "total_spending": """
+SELECT
+    products.product_id,
+    products.product_name,
+    products.category,
+    SUM(order_items.quantity * order_items.unit_price) AS total_spending
+FROM products
+JOIN order_items
+    ON products.product_id = order_items.product_id
+GROUP BY
+    products.product_id,
+    products.product_name,
+    products.category
+ORDER BY total_spending DESC, products.product_id ASC
+""",
+                "number_of_orders": """
+SELECT
+    products.product_id,
+    products.product_name,
+    products.category,
+    COUNT(DISTINCT order_items.order_id) AS number_of_orders
+FROM products
+JOIN order_items
+    ON products.product_id = order_items.product_id
+GROUP BY
+    products.product_id,
+    products.product_name,
+    products.category
+ORDER BY number_of_orders DESC, products.product_id ASC
+"""
+            }
+
+            if ranking_metric not in ranking_queries:
+                raise ValueError("Unsupported product ranking metric.")
+
+            sql = ranking_queries[ranking_metric].strip()
+
+            limit = analysis.get("limit")
+
+            if limit is not None:
+                if not isinstance(limit, int) or not 1 <= limit <= 100:
+                    raise ValueError("Limit must be between 1 and 100.")
+
+                sql += "\nLIMIT :limit"
+                parameters["limit"] = limit
+
+            return {
+                "sql": sql,
+                "parameters": parameters
+            }
+
+        # 6. List and filter products
         if target == "products" and intent == "retrieve":
 
             sql = """

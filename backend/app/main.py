@@ -11,7 +11,7 @@ from backend.app.engine.clarification_engine import ClarificationEngine
 from backend.app.engine.conversation_manager import ConversationManager
 from backend.app.engine.sql_generator import SQLGenerator
 from backend.app.engine.sql_executor import SQLExecutor
-
+from fastapi.middleware.cors import CORSMiddleware
 
 app = FastAPI(
     title="QueryMind API",
@@ -19,6 +19,13 @@ app = FastAPI(
     version="0.3.0"
 )
 
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://localhost:5173"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 # Initialize services
 schema_service = SchemaService()
@@ -216,6 +223,123 @@ def get_conversation(session_id: str):
             status_code=404,
             detail=str(error)
         )
+
+
+
+
+# Continue an existing conversation with a follow-up question
+@app.post("/conversation/{session_id}/follow-up")
+def follow_up_query(session_id: str, request: QueryRequest):
+
+    import re
+
+    question = request.question.strip().lower()
+
+    if not question:
+        raise HTTPException(
+            status_code=400,
+            detail="Follow-up question cannot be empty."
+        )
+
+    try:
+        state = conversation_manager.get_state(session_id)
+    except ValueError as error:
+        raise HTTPException(status_code=404, detail=str(error))
+
+    previous_analysis = state["analysis"]
+
+    if (
+        previous_analysis.get("target_entity") != "products"
+        or previous_analysis.get("ranking_metric") not in
+            ["total_spending", "number_of_orders"]
+    ):
+        raise HTTPException(
+            status_code=400,
+            detail="This conversation does not contain a supported product ranking context."
+        )
+
+    # Detect whether the user wants to change the ranking metric.
+    spending_patterns = [
+        r"total\s+spending",
+        r"spending",
+        r"amount\s+spent",
+        r"money\s+spent"
+    ]
+
+    order_patterns = [
+        r"number\s+of\s+orders",
+        r"order\s+count",
+        r"orders"
+    ]
+
+    wants_spending = any(
+        re.search(pattern, question) for pattern in spending_patterns
+    )
+
+    wants_order_count = any(
+        re.search(pattern, question) for pattern in order_patterns
+    )
+
+    if wants_spending and wants_order_count:
+        raise HTTPException(
+            status_code=400,
+            detail="Please specify one ranking metric: total spending or number of orders."
+        )
+
+    new_ranking_metric = None
+
+    if wants_spending:
+        new_ranking_metric = "total_spending"
+    elif wants_order_count:
+        new_ranking_metric = "number_of_orders"
+
+    # Extract a new limit if the user provides one.
+    new_analysis = query_analyzer.analyze(question)
+    new_limit = new_analysis.get("limit")
+
+    # Preserve previous context and update only requested fields.
+    updated_analysis = previous_analysis.copy()
+    updated_analysis["original_question"] = question
+
+    if new_limit is not None:
+        updated_analysis["limit"] = new_limit
+
+    if new_ranking_metric is not None:
+        updated_analysis["ranking_metric"] = new_ranking_metric
+
+    # Require at least one supported change.
+    if new_limit is None and new_ranking_metric is None:
+        raise HTTPException(
+            status_code=400,
+            detail="Please specify a new ranking metric or result limit."
+        )
+
+    if new_limit is not None and (
+        not isinstance(new_limit, int) or not 1 <= new_limit <= 100
+    ):
+        raise HTTPException(
+            status_code=400,
+            detail="Limit must be between 1 and 100."
+        )
+
+    try:
+        execution = execute_analysis(updated_analysis)
+    except HTTPException:
+        raise
+
+    conversation_manager.update_after_follow_up(
+        session_id,
+        question,
+        updated_analysis
+    )
+
+    return {
+        "status": "success",
+        "session_id": session_id,
+        "analysis": updated_analysis,
+        "execution": execution,
+        "conversation": conversation_manager.get_state(session_id)
+    }
 
 
 # Execute a query directly when no clarification is needed

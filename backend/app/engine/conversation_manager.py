@@ -11,6 +11,7 @@ class ConversationManager:
             "analysis": analysis,
             "pending_questions": clarification["questions"],
             "answers": {},
+            "history": [{"role": "user", "text": question}],
             "status": "awaiting_clarification"
             if clarification["needs_clarification"]
             else "ready"
@@ -30,8 +31,28 @@ class ConversationManager:
             "status": state["status"],
             "pending_questions": state["pending_questions"],
             "answers": state["answers"],
-            "analysis": state["analysis"]
+            "analysis": state["analysis"],
+            "history": state.get("history", [])
         }
+
+
+    def update_after_follow_up(self, session_id, question, analysis):
+        if session_id not in self.sessions:
+            raise ValueError("Conversation not found.")
+
+        state = self.sessions[session_id]
+        state["analysis"] = analysis
+        state["history"].append({
+            "role": "user",
+            "text": question
+        })
+        state["history"].append({
+            "role": "assistant",
+            "text": "Follow-up understood and query executed."
+        })
+        state["status"] = "ready"
+
+        return self.get_state(session_id)
 
     def submit_answer(self, session_id, answer):
 
