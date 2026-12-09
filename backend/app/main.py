@@ -1,9 +1,18 @@
 from uuid import uuid4
+from pathlib import Path
+import logging
+
+from dotenv import load_dotenv
+
+load_dotenv(dotenv_path=Path(__file__).resolve().parents[2] / ".env")
+
+logger = logging.getLogger(__name__)
 
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
 
 from backend.app.services.schema_service import SchemaService
+from backend.app.services.gemini_service import GeminiService
 
 from backend.app.engine.query_analyzer import QueryAnalyzer
 from backend.app.engine.ambiguity_detector import AmbiguityDetector
@@ -37,6 +46,47 @@ conversation_manager = ConversationManager(query_analyzer)
 
 sql_generator = SQLGenerator(schema_service)
 sql_executor = SQLExecutor()
+
+# Initialize Gemini. The application can still run without an API key.
+try:
+    gemini_service = GeminiService()
+    logger.info("Gemini service initialized successfully.")
+except Exception as error:
+    gemini_service = None
+    logger.warning("Gemini unavailable at startup: %s", error)
+
+
+def analyze_question(question):
+    """Interpret a question with Gemini, falling back to the rule-based analyzer."""
+
+    if gemini_service is not None:
+        try:
+            known_values = {
+                "products": query_analyzer.products,
+                "cities": query_analyzer.cities,
+                "categories": query_analyzer.categories,
+            }
+
+            analysis = gemini_service.interpret(
+                question,
+                schema_service.get_schema(),
+                known_values,
+            )
+
+            logger.info("Question interpreted using Gemini.")
+            return analysis
+
+        except Exception as error:
+            logger.warning(
+                "Gemini interpretation failed; using deterministic fallback: %s",
+                error,
+            )
+
+    analysis = query_analyzer.analyze(question)
+    analysis.setdefault("clarification_reason", None)
+
+    logger.info("Question interpreted using deterministic analyzer.")
+    return analysis
 
 
 # Request models
@@ -163,7 +213,7 @@ def submit_query(request: QueryRequest):
 
     session_id = str(uuid4())
 
-    analysis = query_analyzer.analyze(question)
+    analysis = analyze_question(question)
     ambiguity = ambiguity_detector.detect(analysis)
     clarification = clarification_engine.generate_clarification(
         ambiguity
@@ -176,11 +226,16 @@ def submit_query(request: QueryRequest):
         clarification
     )
 
+    execution = None
+    if not clarification["needs_clarification"]:
+        execution = execute_analysis(analysis)
+
     return {
         "session_id": session_id,
         "analysis": analysis,
         "clarification": clarification,
-        "conversation": state
+        "conversation": state,
+        "execution": execution
     }
 
 
@@ -362,7 +417,7 @@ def execute_query(request: QueryRequest):
             detail="Question cannot be empty."
         )
 
-    analysis = query_analyzer.analyze(question)
+    analysis = analyze_question(question)
     ambiguity = ambiguity_detector.detect(analysis)
 
     if ambiguity["is_ambiguous"]:

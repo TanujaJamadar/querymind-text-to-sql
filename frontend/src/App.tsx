@@ -5,7 +5,6 @@ import {
   Send, Settings, Sparkles, Table2, User, Zap
 } from 'lucide-react'
 import {
-  executeQuery,
   startConversation,
   submitClarification,
   submitFollowUp,
@@ -26,6 +25,16 @@ type PendingClarification = {
   options: string[]
 }
 
+function isRankingFollowUp(question: string): boolean {
+  const value = question.trim().toLowerCase()
+
+  return (
+    /^(only|just|also|exclude|remove|include|filter|limit|what about|and|instead|rank by|sort by)\b/.test(value) ||
+    /^(show|display)\s+(only|just)\b/.test(value) ||
+    /^(top|first)\s+\d+\b/.test(value)
+  )
+}
+
 function App() {
   const [messages, setMessages] = useState<Message[]>([
     {
@@ -41,6 +50,7 @@ function App() {
   const [pendingClarification, setPendingClarification] =
     useState<PendingClarification | null>(null)
   const [activeSessionId, setActiveSessionId] = useState<string | null>(null)
+  const [hasActiveRankingContext, setHasActiveRankingContext] = useState(false)
 
   async function sendMessage() {
     const trimmed = question.trim()
@@ -54,7 +64,11 @@ function App() {
 
     try {
       // Continue the active conversation when a ranking session exists.
-      if (activeSessionId) {
+      if (
+        activeSessionId &&
+        hasActiveRankingContext &&
+        isRankingFollowUp(trimmed)
+      ) {
         const response = await submitFollowUp(activeSessionId, trimmed)
         setQueryResponse(response.execution)
 
@@ -73,13 +87,18 @@ function App() {
         return
       }
 
-      // Otherwise, start a new conversation.
+      // Unrelated questions must not inherit the previous ranking context.
+      setActiveSessionId(null)
+      setHasActiveRankingContext(false)
+
+      // Start a fresh conversation.
       setQueryResponse(null)
       const conversation = await startConversation(trimmed)
       const clarification = conversation.clarification
 
       if (clarification?.needs_clarification && clarification.questions.length > 0) {
         setActiveSessionId(conversation.session_id)
+        setHasActiveRankingContext(false)
         const firstQuestion = clarification.questions[0]
 
         setPendingClarification({
@@ -100,8 +119,13 @@ function App() {
         // This version only retains sessions for clarified product rankings.
         setActiveSessionId(null)
 
-        // No clarification is needed, so execute the query normally.
-        const response = await executeQuery(trimmed)
+        // Reuse the result from /query. Do not interpret the same question twice.
+        const response = conversation.execution
+
+        if (!response) {
+          throw new Error("The query was not executed. Please try again.")
+        }
+
         setQueryResponse(response)
 
         const count = response.row_count ?? response.results?.length ?? 0
@@ -143,7 +167,15 @@ function App() {
       }
 
       if (response.execution) {
-        setActiveSessionId(sessionId)
+        const analysis = response.analysis ?? {}
+        const supportsFollowUp =
+          analysis.target_entity === 'products' &&
+          ['total_spending', 'number_of_orders'].includes(
+            String(analysis.ranking_metric)
+          )
+
+        setActiveSessionId(supportsFollowUp ? sessionId : null)
+        setHasActiveRankingContext(supportsFollowUp)
         setQueryResponse(response.execution)
 
         const count =
@@ -223,6 +255,7 @@ function App() {
               setQueryResponse(null)
               setPendingClarification(null)
               setActiveSessionId(null)
+              setHasActiveRankingContext(false)
               setQuestion('')
               setError('')
             }}

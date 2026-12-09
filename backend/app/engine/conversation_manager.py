@@ -123,6 +123,7 @@ class ConversationManager:
 
         if not state["pending_questions"]:
             state["status"] = "ready"
+            state["analysis"]["clarification_reason"] = None
 
         return {
             "accepted": True,

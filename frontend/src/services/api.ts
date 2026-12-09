@@ -32,6 +32,7 @@ export interface StartConversationResponse {
   }
   analysis?: Record<string, unknown>
   conversation?: Record<string, unknown>
+  execution?: QueryResponse | null
 }
 
 export interface AnswerResponse {

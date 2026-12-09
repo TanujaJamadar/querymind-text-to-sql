@@ -63,6 +63,47 @@ WHERE products.product_name = :product_name
                 "parameters": parameters
             }
 
+        # 3. Count customers or orders
+        if (
+            target in ["customers", "orders"]
+            and (intent == "count" or analysis.get("aggregation") == "COUNT")
+        ):
+
+            return {
+                "sql": f"""
+SELECT COUNT(*) AS total_{target}
+FROM {target}
+""".strip(),
+                "parameters": {}
+            }
+
+        # List all orders, optionally limited to the latest N orders.
+        if target == "orders" and intent == "retrieve":
+
+            sql = """
+SELECT
+    order_id,
+    customer_id,
+    order_date,
+    status
+FROM orders
+ORDER BY order_date DESC, order_id DESC
+"""
+
+            limit = analysis.get("limit")
+
+            if limit is not None:
+                if not isinstance(limit, int) or not 1 <= limit <= 100:
+                    raise ValueError("Limit must be between 1 and 100.")
+
+                sql += "\nLIMIT :limit"
+                parameters["limit"] = limit
+
+            return {
+                "sql": sql.strip(),
+                "parameters": parameters
+            }
+
         # 2. Customers filtered by city
         if target == "customers" and intent == "retrieve":
 
@@ -80,17 +121,6 @@ FROM customers
                 "parameters": parameters
             }
 
-        # 3. Count customers or orders
-        if target in ["customers", "orders"] and intent == "count":
-
-            return {
-                "sql": f"""
-SELECT COUNT(*) AS total_{target}
-FROM {target}
-""".strip(),
-                "parameters": {}
-            }
-
         # 4. Average product price
         if target == "products" and analysis["aggregation"] == "AVG":
 
@@ -105,8 +135,10 @@ FROM products
         # 5. Rank products using the clarified ranking metric
         if (
             target == "products"
-            and intent == "retrieve"
-            and analysis.get("ranking_metric") is not None
+            and analysis.get("ranking_metric") in [
+                "total_spending",
+                "number_of_orders"
+            ]
         ):
 
             ranking_metric = analysis["ranking_metric"]
