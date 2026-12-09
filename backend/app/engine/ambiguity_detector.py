@@ -30,7 +30,7 @@ class AmbiguityDetector:
             )
 
         # Check vague ranking requests.
-        words = set(re.findall(r"\\b[a-z]+\\b", question))
+        words = set(re.findall(r"\b[a-z]+\b", question))
 
         if "top" in words or "best" in words:
             add_ambiguity(

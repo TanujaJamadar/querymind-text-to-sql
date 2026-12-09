@@ -1,0 +1,308 @@
+{
+  "version": "1.0",
+  "description": "QueryMind 40-question Text-to-SQL evaluation benchmark",
+  "database": "QueryMind sample e-commerce PostgreSQL database",
+  "cases": [
+    {
+      "id": "C01",
+      "category": "customers",
+      "question": "Show all customers",
+      "mode": "execute",
+      "expected_target": "customers"
+    },
+    {
+      "id": "C02",
+      "category": "customers",
+      "question": "Find customers from Mumbai",
+      "mode": "execute",
+      "expected_target": "customers",
+      "expected_city": "Mumbai"
+    },
+    {
+      "id": "C03",
+      "category": "customers",
+      "question": "Show customers from Pune",
+      "mode": "execute",
+      "expected_target": "customers",
+      "expected_city": "Pune"
+    },
+    {
+      "id": "C04",
+      "category": "customers",
+      "question": "List customers from Hyderabad",
+      "mode": "execute",
+      "expected_target": "customers",
+      "expected_city": "Hyderabad"
+    },
+    {
+      "id": "C05",
+      "category": "customers",
+      "question": "Which customers purchased the Laptop?",
+      "mode": "execute",
+      "expected_target": "customers",
+      "expected_action": "purchase",
+      "expected_product": "Laptop"
+    },
+    {
+      "id": "P01",
+      "category": "products",
+      "question": "Show all products",
+      "mode": "execute",
+      "expected_target": "products"
+    },
+    {
+      "id": "P02",
+      "category": "products",
+      "question": "Show me the cheapest products",
+      "mode": "execute",
+      "expected_target": "products",
+      "expected_sort_by": "price",
+      "expected_sort_direction": "ASC"
+    },
+    {
+      "id": "P03",
+      "category": "products",
+      "question": "Show the most expensive products",
+      "mode": "execute",
+      "expected_target": "products",
+      "expected_sort_by": "price",
+      "expected_sort_direction": "DESC"
+    },
+    {
+      "id": "P04",
+      "category": "products",
+      "question": "Show products below 1000",
+      "mode": "execute",
+      "expected_target": "products",
+      "expected_price_operator": "<",
+      "expected_price_value": 1000
+    },
+    {
+      "id": "P05",
+      "category": "products",
+      "question": "Show products above 1000",
+      "mode": "execute",
+      "expected_target": "products",
+      "expected_price_operator": ">",
+      "expected_price_value": 1000
+    },
+    {
+      "id": "A01",
+      "category": "aggregations",
+      "question": "How many customers are there?",
+      "mode": "execute",
+      "expected_target": "customers",
+      "expected_aggregation": "COUNT"
+    },
+    {
+      "id": "A02",
+      "category": "aggregations",
+      "question": "Count all orders",
+      "mode": "execute",
+      "expected_target": "orders",
+      "expected_aggregation": "COUNT"
+    },
+    {
+      "id": "A03",
+      "category": "aggregations",
+      "question": "What is the average product price?",
+      "mode": "execute",
+      "expected_target": "products",
+      "expected_aggregation": "AVG"
+    },
+    {
+      "id": "A04",
+      "category": "aggregations",
+      "question": "Give me the number of orders",
+      "mode": "execute",
+      "expected_target": "orders",
+      "expected_aggregation": "COUNT"
+    },
+    {
+      "id": "A05",
+      "category": "aggregations",
+      "question": "What is the customer count?",
+      "mode": "execute",
+      "expected_target": "customers",
+      "expected_aggregation": "COUNT"
+    },
+    {
+      "id": "R01",
+      "category": "ranking",
+      "question": "Show me the top products",
+      "mode": "clarify",
+      "expected_clarification": "undefined_ranking"
+    },
+    {
+      "id": "R02",
+      "category": "ranking",
+      "question": "Show me the best products",
+      "mode": "clarify",
+      "expected_clarification": "undefined_ranking"
+    },
+    {
+      "id": "R03",
+      "category": "ranking",
+      "question": "Show the top 3 products",
+      "mode": "clarify",
+      "expected_clarification": "undefined_ranking"
+    },
+    {
+      "id": "R04",
+      "category": "ranking",
+      "question": "Which products are best?",
+      "mode": "clarify",
+      "expected_clarification": "undefined_ranking"
+    },
+    {
+      "id": "R05",
+      "category": "ranking",
+      "question": "Find the top 5 products",
+      "mode": "clarify",
+      "expected_clarification": "undefined_ranking"
+    },
+    {
+      "id": "O01",
+      "category": "orders",
+      "question": "Show all orders",
+      "mode": "execute",
+      "expected_target": "orders"
+    },
+    {
+      "id": "O02",
+      "category": "orders",
+      "question": "List all orders",
+      "mode": "execute",
+      "expected_target": "orders"
+    },
+    {
+      "id": "O03",
+      "category": "orders",
+      "question": "Show the latest 3 orders",
+      "mode": "execute",
+      "expected_target": "orders",
+      "expected_limit": 3
+    },
+    {
+      "id": "O04",
+      "category": "orders",
+      "question": "Show the latest 5 orders",
+      "mode": "execute",
+      "expected_target": "orders",
+      "expected_limit": 5
+    },
+    {
+      "id": "O05",
+      "category": "orders",
+      "question": "Display the latest 2 orders",
+      "mode": "execute",
+      "expected_target": "orders",
+      "expected_limit": 2
+    },
+    {
+      "id": "CL01",
+      "category": "clarification",
+      "question": "Show me the sales",
+      "mode": "clarify",
+      "expected_clarification": "undefined_sales_metric"
+    },
+    {
+      "id": "CL02",
+      "category": "clarification",
+      "question": "Show customers who purchased something",
+      "mode": "clarify",
+      "expected_clarification": "missing_product"
+    },
+    {
+      "id": "CL03",
+      "category": "clarification",
+      "question": "Show the best products",
+      "mode": "clarify",
+      "expected_clarification": "undefined_ranking"
+    },
+    {
+      "id": "CL04",
+      "category": "clarification",
+      "question": "Find customers who bought a product",
+      "mode": "clarify",
+      "expected_clarification": "missing_product"
+    },
+    {
+      "id": "CL05",
+      "category": "clarification",
+      "question": "Which products have the highest sales?",
+      "mode": "clarify",
+      "expected_clarification": "undefined_sales_metric"
+    },
+    {
+      "id": "F01",
+      "category": "follow_up",
+      "question": "Only show Electronics",
+      "mode": "follow_up",
+      "change": "category",
+      "value": "Electronics"
+    },
+    {
+      "id": "F02",
+      "category": "follow_up",
+      "question": "Show only Furniture",
+      "mode": "follow_up",
+      "change": "category",
+      "value": "Furniture"
+    },
+    {
+      "id": "F03",
+      "category": "follow_up",
+      "question": "Only show the top 3",
+      "mode": "follow_up",
+      "change": "limit",
+      "value": 3
+    },
+    {
+      "id": "F04",
+      "category": "follow_up",
+      "question": "Rank by number of orders instead",
+      "mode": "follow_up",
+      "change": "ranking_metric",
+      "value": "number_of_orders"
+    },
+    {
+      "id": "F05",
+      "category": "follow_up",
+      "question": "Rank by total spending instead",
+      "mode": "follow_up",
+      "change": "ranking_metric",
+      "value": "total_spending"
+    },
+    {
+      "id": "U01",
+      "category": "unsupported",
+      "question": "Show the weather in Mumbai",
+      "mode": "unsupported"
+    },
+    {
+      "id": "U02",
+      "category": "unsupported",
+      "question": "Calculate the distance between Mumbai and Pune",
+      "mode": "unsupported"
+    },
+    {
+      "id": "U03",
+      "category": "unsupported",
+      "question": "Show employee salaries",
+      "mode": "unsupported"
+    },
+    {
+      "id": "U04",
+      "category": "unsupported",
+      "question": "Find the university examination timetable",
+      "mode": "unsupported"
+    },
+    {
+      "id": "U05",
+      "category": "unsupported",
+      "question": "Show the current stock market price",
+      "mode": "unsupported"
+    }
+  ]
+}
