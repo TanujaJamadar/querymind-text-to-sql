@@ -293,9 +293,10 @@ def follow_up_query(session_id: str, request: QueryRequest):
     elif wants_order_count:
         new_ranking_metric = "number_of_orders"
 
-    # Extract a new limit if the user provides one.
+    # Extract requested changes from the follow-up question.
     new_analysis = query_analyzer.analyze(question)
     new_limit = new_analysis.get("limit")
+    new_category = new_analysis.get("category")
 
     # Preserve previous context and update only requested fields.
     updated_analysis = previous_analysis.copy()
@@ -307,11 +308,18 @@ def follow_up_query(session_id: str, request: QueryRequest):
     if new_ranking_metric is not None:
         updated_analysis["ranking_metric"] = new_ranking_metric
 
+    if new_category is not None:
+        updated_analysis["category"] = new_category
+
     # Require at least one supported change.
-    if new_limit is None and new_ranking_metric is None:
+    if (
+        new_limit is None
+        and new_ranking_metric is None
+        and new_category is None
+    ):
         raise HTTPException(
             status_code=400,
-            detail="Please specify a new ranking metric or result limit."
+            detail="Please specify a new ranking metric, result limit, or product category."
         )
 
     if new_limit is not None and (

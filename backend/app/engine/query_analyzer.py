@@ -34,6 +34,19 @@ class QueryAnalyzer:
                 row[0] for row in cities.fetchall()
             ]
 
+            # Load product categories dynamically
+            categories = connection.execute(
+                text("""
+                    SELECT DISTINCT category
+                    FROM products
+                    WHERE category IS NOT NULL
+                """)
+            )
+
+            self.categories = [
+                row[0] for row in categories.fetchall()
+            ]
+
     def normalize(self, value):
         words = re.findall(r"[a-z0-9]+", value.lower())
 
@@ -128,6 +141,16 @@ class QueryAnalyzer:
                 matched_city = city
                 break
 
+        # 6. Identify product category dynamically
+        matched_category = None
+
+        for category in self.categories:
+            normalized_category = self.normalize(category)
+
+            if normalized_category in normalized_question:
+                matched_category = category
+                break
+
         # 6. Detect numeric price filters
         price_operator = None
         price_value = None
@@ -182,6 +205,7 @@ class QueryAnalyzer:
             "action": action,
             "product": matched_product,
             "city": matched_city,
+            "category": matched_category,
             "price_operator": price_operator,
             "price_value": price_value,
             "sort_by": sort_by,

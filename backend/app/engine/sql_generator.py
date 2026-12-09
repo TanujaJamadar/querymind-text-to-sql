@@ -149,6 +149,25 @@ ORDER BY number_of_orders DESC, products.product_id ASC
 
             sql = ranking_queries[ranking_metric].strip()
 
+            # Apply an optional product category filter.
+            category = analysis.get("category")
+
+            if category:
+                group_by_index = sql.find("GROUP BY")
+
+                if group_by_index == -1:
+                    raise ValueError(
+                        "Could not safely apply the product category filter."
+                    )
+
+                sql = (
+                    sql[:group_by_index]
+                    + "WHERE products.category = :category\n"
+                    + sql[group_by_index:]
+                )
+
+                parameters["category"] = category
+
             limit = analysis.get("limit")
 
             if limit is not None:
